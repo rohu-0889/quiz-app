@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Interactive Quiz App</title>
+  <style>
+    :root{--bg:#f5f6f9;--card:#eb0909;--accent:#06b6d4;--muted:#9aa4b2;--correct:#16a34a;--wrong:#ef4444}
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,Arial,sans-serif;margin:0;min-height:100vh;background:linear-gradient(180deg,#071024 0%, #061022 60%);color:#e6eef6;display:flex;align-items:center;justify-content:center;padding:24px}
+    .container{max-width:900px;width:100%;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border-radius:12px;padding:22px;box-shadow:0 10px 30px rgba(2,6,23,0.6);border:1px solid rgba(255,255,255,0.03)}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+    h1{font-size:20px;margin:0}
+    .meta{color:var(--muted);font-size:13px}
+
+    .quiz-area{display:grid;grid-template-columns:1fr 320px;gap:18px}
+    @media (max-width:880px){.quiz-area{grid-template-columns:1fr}}
+
+    .card{background:var(--card);padding:18px;border-radius:12px;border:1px solid rgba(255,255,255,0.02)}
+    .question{font-size:18px;margin-bottom:12px}
+
+    .options{display:flex;flex-direction:column;gap:10px}
+    .option{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:12px;border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:10px;transition:all .18s}
+    .option:hover{transform:translateY(-3px)}
+    .option.disabled{cursor:default;opacity:0.9}
+    .option.correct{border-color:rgba(22,163,74,.16);box-shadow:0 6px 18px rgba(16,185,129,0.06);background:linear-gradient(90deg,rgba(16,185,129,0.06),transparent)}
+    .option.wrong{border-color:rgba(239,68,68,.18);background:linear-gradient(90deg,rgba(239,68,68,0.05),transparent)}
+
+    .controls{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:10px}
+    button{background:var(--accent);border:none;color:#001217;padding:10px 14px;border-radius:10px;font-weight:600;cursor:pointer}
+    .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+
+    .sidebar{display:flex;flex-direction:column;gap:12px}
+    .progress{height:10px;background:rgba(255,255,255,0.03);border-radius:999px;overflow:hidden}
+    .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#60a5fa);width:0%}
+    .score{font-size:14px}
+
+    .q-list{display:flex;flex-wrap:wrap;gap:8px}
+    .q-pill{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.02);font-weight:600;cursor:pointer}
+    .q-pill.answered{background:linear-gradient(90deg,#10b981,#06b6d4)}
+
+    .results{display:none;flex-direction:column;gap:12px;align-items:center;padding:14px}
+    .results.show{display:flex}
+    .big-score{font-size:34px;font-weight:800}
+    .review{width:100%;max-height:320px;overflow:auto}
+    .small{font-size:13px;color:var(--muted)}
+
+    .extra{display:flex;gap:8px;align-items:center}
+    input[type=file]{display:none}
+    label.file{cursor:pointer;border:1px dashed rgba(255,255,255,0.04);padding:6px 8px;border-radius:8px;color:var(--muted)}
+
+    footer{margin-top:14px;text-align:center;color:var(--muted);font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="container" role="application" aria-labelledby="title">
+    <header>
+      <div>
+        <h1 id="title">Interactive Quiz App</h1>
+        <div class="meta">Instant feedback · dynamic question loading · keyboard friendly</div>
+      </div>
+      <div class="meta">Made with plain JavaScript</div>
+    </header>
+
+    <main class="quiz-area">
+      <section class="card main-card" aria-live="polite">
+        <div class="question" id="question">Loading question...</div>
+
+        <div class="options" id="options" role="list"></div>
+
+        <div class="controls">
+          <div class="extra">
+            <button id="prevBtn" class="btn-ghost">◀ Prev</button>
+            <button id="nextBtn" class="btn-ghost">Next ▶</button>
+            <button id="showAnswerBtn" class="btn-ghost">Show Answer</button>
+          </div>
+
+          <div style="display:flex;gap:8px">
+            <button id="restartBtn" class="btn-ghost">Restart</button>
+            <label class="file" title="Load questions from JSON file">
+              <input id="qFile" type="file" accept="application/json">
+              Load JSON
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <div class="card">
+          <div class="score">Score: <strong id="score">0</strong>/<span id="total">0</span></div>
+          <div style="margin-top:8px" class="small">Progress</div>
+          <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+        </div>
+
+        <div class="card">
+          <div class="small">Questions</div>
+          <div class="q-list" id="qList"></div>
+        </div>
+
+        <div class="card results" id="results">
+          <div class="big-score" id="finalScore">0%</div>
+          <div class="small" id="finalText">You answered X out of Y correctly</div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button id="retakeBtn">Retake</button>
+            <button id="reviewBtn" class="btn-ghost">Review</button>
+          </div>
+          <div class="review" id="reviewArea"></div>
+        </div>
+      </aside>
+    </main>
+
+    <footer>Tip: Use number keys (1-4) to answer or arrow keys to navigate.</footer>
+  </div>
+
+  <script>
+  // -----------------------------
+  // Quiz application (plain JS)
+  // Features:
+  // - dynamic question loading (in-memory + JSON file)
+  // - instant feedback per answer
+  // - scoring and progress
+  // - keyboard support and accessibility
+  // - review at end
+  // -----------------------------
+
+  // Sample questions (fallback). Each entry: {id, question, choices:[], answerIndex, explanation}
+  const SAMPLE_QUESTIONS = [
+    {id:1, question: 'What is the capital of France?', choices:['Berlin','Madrid','Paris','Lisbon'], answerIndex:2, explanation:'Paris is the capital and largest city of France.'},
+    {id:2, question: 'Which language runs in the browser?', choices:['Python','C#','JavaScript','Java'], answerIndex:2, explanation:'JavaScript is the programming language of the web.'},
+    {id:3, question: '2 + 2 * 3 equals?', choices:['8','12','10','6'], answerIndex:0, explanation:'Multiply before add: 2 + (2*3) = 8.'},
+    {id:4, question: 'Which of these is a JS framework?', choices:['Laravel','Django','React','Rails'], answerIndex:2, explanation:'React is a popular JavaScript library for building UIs.'}
+  ];
+
+  // App state
+  const state = {
+    questions: [],
+    current: 0,
+    score: 0,
+    answers: {}, // id -> {chosen, correct, time}
+    finished: false
+  };
+
+  // DOM refs
+  const questionEl = document.getElementById('question');
+  const optionsEl = document.getElementById('options');
+  const scoreEl = document.getElementById('score');
+  const totalEl = document.getElementById('total');
+  const progressBar = document.getElementById('progressBar');
+  const qListEl = document.getElementById('qList');
+  const resultsEl = document.getElementById('results');
+  const finalScoreEl = document.getElementById('finalScore');
+  const finalTextEl = document.getElementById('finalText');
+  const reviewArea = document.getElementById('reviewArea');
+
+  // buttons
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const retakeBtn = document.getElementById('retakeBtn');
+  const reviewBtn = document.getElementById('reviewBtn');
+  const showAnswerBtn = document.getElementById('showAnswerBtn');
+  const qFile = document.getElementById('qFile');
+
+  // Initialize app
+  function init(questions){
+    state.questions = questions && questions.length ? questions : SAMPLE_QUESTIONS.slice();
+    state.current = 0;
+    state.score = 0;
+    state.answers = {};
+    state.finished = false;
+    scoreEl.textContent = 0;
+    totalEl.textContent = state.questions.length;
+    resultsEl.classList.remove('show');
+    renderQuestion();
+    renderQuestionList();
+    updateProgress();
+  }
+
+  function renderQuestion(){
+    const q = state.questions[state.current];
+    if(!q){ questionEl.textContent = 'No questions available.'; optionsEl.innerHTML=''; return; }
+    questionEl.textContent = `${state.current + 1}. ${q.question}`;
+
+    // Build option buttons
+    optionsEl.innerHTML = '';
+    q.choices.forEach((choice, idx)=>{
+      const btn = document.createElement('button');
+      btn.className = 'option';
+      btn.setAttribute('role','listitem');
+      btn.innerHTML = `<span style="flex:1">${choice}</span><small class="small" aria-hidden="true"></small>`;
+      btn.addEventListener('click', ()=> handleAnswer(q, idx, btn));
+
+      // mark if already answered
+      const answered = state.answers[q.id];
+      if(answered){
+        btn.classList.add('disabled');
+        if(answered.chosen === idx){
+          btn.classList.add(answered.correct ? 'correct':'wrong');
+        }
+      }
+      optionsEl.appendChild(btn);
+    });
+
+    // update nav state
+    prevBtn.disabled = state.current === 0;
+    nextBtn.disabled = state.current === state.questions.length - 1;
+
+    // focus first option for keyboard users
+    const first = optionsEl.querySelector('.option'); if(first) first.focus();
+  }
+
+  function handleAnswer(q, chosenIdx, btnEl){
+    if(state.finished) return;
+    // prevent re-answering
+    if(state.answers[q.id]) return;
+
+    const correct = chosenIdx === q.answerIndex;
+    state.answers[q.id] = {chosen:chosenIdx, correct, time:Date.now()};
+
+    // update UI: highlight choices
+    const allBtns = Array.from(optionsEl.querySelectorAll('.option'));
+    allBtns.forEach((b, i)=>{
+      b.classList.add('disabled');
+      if(i === q.answerIndex) b.classList.add('correct');
+      if(i === chosenIdx && !correct) b.classList.add('wrong');
+    });
+
+    // update score
+    if(correct) state.score += 1;
+    scoreEl.textContent = state.score;
+    updateProgress();
+
+    // show short feedback text (aria)
+    questionEl.setAttribute('aria-label', `${q.question} — Your answer is ${correct ? 'correct' : 'incorrect'}. ${q.explanation || ''}`);
+
+    // if last question answered, finish
+    if(Object.keys(state.answers).length === state.questions.length){
+      finishQuiz();
+    }
+  }
+
+  function updateProgress(){
+    const answered = Object.keys(state.answers).length;
+    const pct = Math.round((answered / state.questions.length) * 100);
+    progressBar.style.width = pct + '%';
+  }
+
+  function renderQuestionList(){
+    qListEl.innerHTML = '';
+    state.questions.forEach((q,i)=>{
+      const pill = document.createElement('div');
+      pill.className = 'q-pill';
+      pill.textContent = i+1;
+      if(state.answers[q.id]) pill.classList.add('answered');
+      pill.addEventListener('click', ()=>{ state.current = i; renderQuestion(); });
+      qListEl.appendChild(pill);
+    });
+  }
+
+  function gotoNext(){ if(state.current < state.questions.length-1){ state.current++; renderQuestion(); } }
+  function gotoPrev(){ if(state.current > 0){ state.current--; renderQuestion(); } }
+
+  function finishQuiz(){
+    state.finished = true;
+    resultsEl.classList.add('show');
+    const total = state.questions.length;
+    const correct = state.score;
+    const percent = Math.round((correct/total)*100);
+    finalScoreEl.textContent = percent + '%';
+    finalTextEl.textContent = `You answered ${correct} out of ${total} correctly`;
+
+    // build review
+    reviewArea.innerHTML = '';
+    state.questions.forEach((q,i)=>{
+      const a = state.answers[q.id];
+      const row = document.createElement('div');
+      row.style.borderTop = '1px solid rgba(255,255,255,0.03)';
+      row.style.padding = '10px 0';
+      row.innerHTML = `
+        <div style="font-weight:700">${i+1}. ${q.question}</div>
+        <div class="small">Your answer: <strong>${a ? q.choices[a.chosen] : '<em>no answer</em>'}</strong> ${a ? (a.correct?'<span style="color:var(--correct)">✓</span>':'<span style="color:var(--wrong)">✕</span>') : ''}</div>
+        <div class="small">Correct: <strong>${q.choices[q.answerIndex]}</strong></div>
+        <div class="small">${q.explanation || ''}</div>
+      `;
+      reviewArea.appendChild(row);
+    });
+  }
+
+  // Event bindings
+  nextBtn.addEventListener('click', ()=>{ gotoNext(); });
+  prevBtn.addEventListener('click', ()=>{ gotoPrev(); });
+  restartBtn.addEventListener('click', ()=>{ init(state.questions); });
+  retakeBtn.addEventListener('click', ()=>{ init(state.questions); window.scrollTo({top:0,behavior:'smooth'}); });
+  reviewBtn.addEventListener('click', ()=>{ resultsEl.scrollIntoView({behavior:'smooth'}); });
+  showAnswerBtn.addEventListener('click', ()=>{ const q = state.questions[state.current]; if(!q) return; alert('Answer: ' + q.choices[q.answerIndex] + '\n\n' + (q.explanation||'')); });
+
+  // Load JSON file of questions (expects array of same shape)
+  qFile.addEventListener('change', (ev)=>{
+    const file = ev.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      try{
+        const parsed = JSON.parse(e.target.result);
+        if(!Array.isArray(parsed) || !parsed.length) throw new Error('Invalid format');
+        // minimal validation
+        const cleaned = parsed.map((q, idx)=>({
+          id: q.id ?? (idx+1),
+          question: q.question || ('Question ' + (idx+1)),
+          choices: Array.isArray(q.choices) ? q.choices : [],
+          answerIndex: typeof q.answerIndex === 'number' ? q.answerIndex : 0,
+          explanation: q.explanation || ''
+        }));
+        init(cleaned);
+        alert('Loaded ' + cleaned.length + ' questions.');
+      }catch(err){
+        alert('Failed to load questions: ' + err.message);
+      }
+      qFile.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', (e)=>{
+    // number keys 1..9 for options
+    if(e.key >= '1' && e.key <= '9'){
+      const idx = parseInt(e.key,10)-1;
+      const q = state.questions[state.current];
+      if(q && q.choices[idx]){
+        const btn = optionsEl.children[idx];
+        if(btn) btn.click();
+      }
+    }
+
+    if(e.key === 'ArrowRight') gotoNext();
+    if(e.key === 'ArrowLeft') gotoPrev();
+  });
+
+  // Expose a small API so users can dynamically add questions via console
+  window.QuizApp = {
+    loadQuestions: (arr)=>{ init(arr); },
+    getState: ()=> JSON.parse(JSON.stringify(state))
+  };
+
+  // Boot
+  init(SAMPLE_QUESTIONS);
+  </script>
+</body>
+</html>
